@@ -75,26 +75,38 @@ export function AlaskaDashboard({
   const [selectedGroup, setSelectedGroup] = useState<AlaskaGroup | null>(null);
 
   useEffect(() => {
-    try {
-      const saved = window.localStorage.getItem(storageKey);
-      if (saved) {
-        setAssignments(JSON.parse(saved));
+    let active = true;
+
+    async function loadAssignments() {
+      try {
+        const res = await fetch(
+          `/api/assignments?board=${encodeURIComponent(storageKey)}`,
+          { cache: "no-store" }
+        );
+        if (!res.ok) return;
+        const data = await res.json();
+        if (active && data?.assignments) {
+          setAssignments(data.assignments);
+        }
+      } catch {
+        // Ignore transient network errors
       }
-    } catch {
-      // Ignore storage read errors
     }
+
+    loadAssignments();
+    const intervalId = window.setInterval(loadAssignments, 15000);
+    const onFocus = () => loadAssignments();
+    window.addEventListener("focus", onFocus);
+
+    return () => {
+      active = false;
+      window.clearInterval(intervalId);
+      window.removeEventListener("focus", onFocus);
+    };
   }, [storageKey]);
 
-  function saveAssignments(next: Record<string, TransportAssignment>) {
-    setAssignments(next);
-    try {
-      window.localStorage.setItem(storageKey, JSON.stringify(next));
-    } catch {
-      // Ignore storage write errors
-    }
-  }
-
-  function handleAcceptTransport(codigo: string, driverName: string) {
+  async function handleAcceptTransport(codigo: string, driverName: string) {
+    const previous = assignments;
     const next = {
       ...assignments,
       [codigo]: {
@@ -102,15 +114,44 @@ export function AlaskaDashboard({
         acceptedAt: new Date().toISOString(),
       },
     };
-    saveAssignments(next);
+    setAssignments(next);
     setStatusMessage(`Transporte aceptado para ${codigo} por ${driverName}`);
+
+    try {
+      const res = await fetch("/api/assignments", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          groupCode: codigo,
+          boardKey: storageKey,
+          driverName,
+        }),
+      });
+      if (!res.ok) throw new Error("Failed to save");
+    } catch {
+      setAssignments(previous);
+      setStatusMessage(`Error al guardar chofer para ${codigo}`);
+    }
   }
 
-  function handleRemoveTransport(codigo: string) {
+  async function handleRemoveTransport(codigo: string) {
+    const previous = assignments;
     const next = { ...assignments };
     delete next[codigo];
-    saveAssignments(next);
+    setAssignments(next);
     setStatusMessage(`Asignación de chofer quitada para ${codigo}`);
+
+    try {
+      const res = await fetch("/api/assignments", {
+        method: "DELETE",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ groupCode: codigo }),
+      });
+      if (!res.ok) throw new Error("Failed to delete");
+    } catch {
+      setAssignments(previous);
+      setStatusMessage(`Error al quitar chofer para ${codigo}`);
+    }
   }
 
   const tabRefs = useRef<Record<ViewMode, HTMLButtonElement | null>>({
