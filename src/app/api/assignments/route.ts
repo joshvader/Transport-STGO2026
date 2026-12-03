@@ -1,6 +1,12 @@
 import { NextRequest, NextResponse } from "next/server";
 import { ensureAssignmentsTable, getSql } from "@/lib/db";
 
+function safeErrorDetail(err: unknown): string {
+  const msg = err instanceof Error ? err.message : String(err);
+  // Never expose credentials if a URL somehow appears in an error message
+  return msg.replace(/postgres(?:ql)?:\/\/[^\s]+/gi, "[DATABASE_URL]");
+}
+
 export async function GET() {
   try {
     await ensureAssignmentsTable();
@@ -22,11 +28,17 @@ export async function GET() {
       };
     }
 
-    return NextResponse.json({ assignments });
+    return NextResponse.json(
+      { assignments },
+      { headers: { "Cache-Control": "no-store" } }
+    );
   } catch (err) {
     console.error("GET /api/assignments error:", err);
     return NextResponse.json(
-      { error: "No se pudieron cargar las asignaciones de choferes" },
+      {
+        error: "No se pudieron cargar las asignaciones de choferes",
+        detail: safeErrorDetail(err),
+      },
       { status: 500 }
     );
   }
@@ -72,7 +84,10 @@ export async function POST(req: NextRequest) {
   } catch (err) {
     console.error("POST /api/assignments error:", err);
     return NextResponse.json(
-      { error: "No se pudo guardar el chofer en la base de datos" },
+      {
+        error: "No se pudo guardar el chofer en la base de datos",
+        detail: safeErrorDetail(err),
+      },
       { status: 500 }
     );
   }
@@ -104,7 +119,10 @@ export async function DELETE(req: NextRequest) {
   } catch (err) {
     console.error("DELETE /api/assignments error:", err);
     return NextResponse.json(
-      { error: "No se pudo quitar la asignación en la base de datos" },
+      {
+        error: "No se pudo quitar la asignación en la base de datos",
+        detail: safeErrorDetail(err),
+      },
       { status: 500 }
     );
   }

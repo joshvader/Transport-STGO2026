@@ -1,11 +1,23 @@
 import { neon } from "@neondatabase/serverless";
 
-function getSql() {
-  const url = process.env.DATABASE_URL;
-  if (!url) {
-    throw new Error("DATABASE_URL is not configured");
+function getDatabaseUrl(): string {
+  const raw =
+    process.env.DATABASE_URL ||
+    process.env.POSTGRES_URL ||
+    process.env.NEON_DATABASE_URL ||
+    "";
+
+  const cleaned = raw.trim().replace(/^["']|["']$/g, "");
+  if (!cleaned) {
+    throw new Error(
+      "DATABASE_URL no está configurada en las variables de entorno del servidor"
+    );
   }
-  return neon(url);
+  return cleaned;
+}
+
+function getSql() {
+  return neon(getDatabaseUrl());
 }
 
 let tableReadyPromise: Promise<void> | null = null;
@@ -23,16 +35,7 @@ export async function ensureAssignmentsTable() {
           updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
         );
       `;
-      await sql`
-        ALTER TABLE transport_assignments
-        ADD COLUMN IF NOT EXISTS group_code TEXT;
-      `;
-      await sql`
-        CREATE UNIQUE INDEX IF NOT EXISTS transport_assignments_group_code_uidx
-        ON transport_assignments (group_code);
-      `;
     })().catch((err) => {
-      // Reset cached promise on failure so subsequent requests can retry
       tableReadyPromise = null;
       throw err;
     });

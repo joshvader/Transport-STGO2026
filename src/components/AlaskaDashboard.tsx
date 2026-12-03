@@ -87,9 +87,11 @@ export function AlaskaDashboard({
         if (!res.ok) {
           const errData = await res.json().catch(() => ({}));
           if (active) {
-            setErrorMessage(
+            const base =
               errData?.error ||
-                "No se pudo conectar con la base de datos para cargar los choferes."
+              "No se pudo conectar con la base de datos para cargar los choferes.";
+            setErrorMessage(
+              errData?.detail ? `${base} (${errData.detail})` : base
             );
           }
           return;
@@ -145,9 +147,9 @@ export function AlaskaDashboard({
       });
       if (!res.ok) {
         const errData = await res.json().catch(() => ({}));
-        throw new Error(
-          errData?.error || "No se pudo guardar el chofer en la base de datos"
-        );
+        const base =
+          errData?.error || "No se pudo guardar el chofer en la base de datos";
+        throw new Error(errData?.detail ? `${base} (${errData.detail})` : base);
       }
     } catch (err) {
       setAssignments(previous);
@@ -176,9 +178,10 @@ export function AlaskaDashboard({
       });
       if (!res.ok) {
         const errData = await res.json().catch(() => ({}));
-        throw new Error(
-          errData?.error || "No se pudo quitar la asignación en la base de datos"
-        );
+        const base =
+          errData?.error ||
+          "No se pudo quitar la asignación en la base de datos";
+        throw new Error(errData?.detail ? `${base} (${errData.detail})` : base);
       }
     } catch (err) {
       setAssignments(previous);
