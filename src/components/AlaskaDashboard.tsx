@@ -5,7 +5,6 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import {
   AlaskaGroup,
   TransportAssignment,
-  getTourStatusKind,
   getWeekBadges,
   needsAnyTransport,
 } from "@/types/alaska";
@@ -13,14 +12,12 @@ import { TourBadge } from "./TourBadge";
 import { WeekBadge } from "./WeekBadge";
 import { CardsView } from "./CardsView";
 import { TourBoardView } from "./TourBoardView";
-import { WeekView } from "./WeekView";
 import { GroupDetailDialog } from "./GroupDetailDialog";
 
-type ViewMode = "cards" | "board" | "table" | "weeks";
+type ViewMode = "cards" | "board" | "table";
 type CongregationFilter = string;
 type WeekFilter = "ALL" | "S2" | "S3" | "S4";
-type TourFilter = "ALL" | "BETEL" | "TREBOL" | "UNASSIGNED";
-type TransportFilter = "ALL" | "NEEDS" | "ACCEPTED" | "PENDING_DRIVER";
+type TransportFilter = "ALL" | "PENDING_DRIVER" | "ACCEPTED";
 type SortKey =
   | "codigo"
   | "capitanNombre"
@@ -38,10 +35,9 @@ const collator = new Intl.Collator("es", {
 });
 
 const TABS: { id: ViewMode; label: string }[] = [
-  { id: "cards", label: "Cards" },
-  { id: "board", label: "Tablero Betel & Trébol" },
+  { id: "cards", label: "Tarjetas" },
+  { id: "board", label: "Horarios Betel y Trébol" },
   { id: "table", label: "Tabla" },
-  { id: "weeks", label: "Por Semana" },
 ];
 
 export interface AlaskaDashboardProps {
@@ -66,7 +62,6 @@ export function AlaskaDashboard({
     useState<CongregationFilter>("ALL");
   const [search, setSearch] = useState("");
   const [weekFilter, setWeekFilter] = useState<WeekFilter>("ALL");
-  const [tourFilter, setTourFilter] = useState<TourFilter>("ALL");
   const [transportFilter, setTransportFilter] = useState<TransportFilter>("ALL");
   const [assignments, setAssignments] = useState<Record<string, TransportAssignment>>({});
   const [sortKey, setSortKey] = useState<SortKey | null>(null);
@@ -158,7 +153,6 @@ export function AlaskaDashboard({
     cards: null,
     board: null,
     table: null,
-    weeks: null,
   });
 
   const congregationOptions = useMemo(() => {
@@ -182,22 +176,6 @@ export function AlaskaDashboard({
         return false;
       }
       if (weekFilter !== "ALL" && !getWeekBadges(g.semana).includes(weekFilter)) {
-        return false;
-      }
-      if (tourFilter === "BETEL" && getTourStatusKind(g.betel) !== "assigned") {
-        return false;
-      }
-      if (tourFilter === "TREBOL" && getTourStatusKind(g.elTrebol) !== "assigned") {
-        return false;
-      }
-      if (
-        tourFilter === "UNASSIGNED" &&
-        getTourStatusKind(g.betel) !== "unassigned" &&
-        getTourStatusKind(g.elTrebol) !== "unassigned"
-      ) {
-        return false;
-      }
-      if (transportFilter === "NEEDS" && !needsAnyTransport(g)) {
         return false;
       }
       if (transportFilter === "ACCEPTED" && !assignments[g.codigo]) {
@@ -231,7 +209,6 @@ export function AlaskaDashboard({
     congregationFilter,
     search,
     weekFilter,
-    tourFilter,
     transportFilter,
     assignments,
   ]);
@@ -248,18 +225,14 @@ export function AlaskaDashboard({
   }, [filteredGroups, sortKey, sortDir]);
 
   const stats = useMemo(() => {
-    const totalPeople = filteredGroups.reduce((acc, g) => acc + g.tamano, 0);
-    const betelAssigned = filteredGroups.filter(
-      (g) => getTourStatusKind(g.betel) === "assigned"
+    const pendingDrivers = initialGroups.filter(
+      (g) => needsAnyTransport(g) && !assignments[g.codigo]
     ).length;
-    const trebolAssigned = filteredGroups.filter(
-      (g) => getTourStatusKind(g.elTrebol) === "assigned"
-    ).length;
-    const driversAssigned = filteredGroups.filter(
+    const driversAssigned = initialGroups.filter(
       (g) => Boolean(assignments[g.codigo])
     ).length;
-    return { totalPeople, betelAssigned, trebolAssigned, driversAssigned };
-  }, [filteredGroups, assignments]);
+    return { pendingDrivers, driversAssigned };
+  }, [initialGroups, assignments]);
 
   function handleSort(key: SortKey, label: string) {
     const nextDir: "ascending" | "descending" =
@@ -341,10 +314,16 @@ export function AlaskaDashboard({
         {/* Compact KPIs */}
         <div className="flex flex-wrap items-center gap-2 text-xs">
           <StatPill label="Grupos" value={filteredGroups.length} />
-          <StatPill label="Invitados" value={stats.totalPeople} />
-          <StatPill label="Betel" value={stats.betelAssigned} tone="emerald" />
-          <StatPill label="El Trébol" value={stats.trebolAssigned} tone="sky" />
-          <StatPill label="Choferes" value={stats.driversAssigned} tone="emerald" />
+          <StatPill
+            label="Faltan choferes"
+            value={stats.pendingDrivers}
+            tone="amber"
+          />
+          <StatPill
+            label="Con chofer"
+            value={stats.driversAssigned}
+            tone="emerald"
+          />
         </div>
       </header>
 
@@ -418,54 +397,79 @@ export function AlaskaDashboard({
           )}
         </div>
 
-        {/* Search & Filters */}
-        <div className="flex flex-wrap items-center gap-2">
-          <div className="relative flex-1 sm:w-64 sm:flex-none">
+        {/* Search & 1-Click Filter Chips */}
+        <div className="flex flex-col gap-2.5 lg:flex-row lg:items-center lg:justify-between">
+          <div className="flex flex-wrap items-center gap-1.5">
+            {(
+              [
+                { id: "ALL", label: "Todos" },
+                {
+                  id: "PENDING_DRIVER",
+                  label: `Necesitan chofer (${stats.pendingDrivers})`,
+                },
+                {
+                  id: "ACCEPTED",
+                  label: `Con chofer (${stats.driversAssigned})`,
+                },
+              ] as const
+            ).map((chip) => {
+              const active = transportFilter === chip.id;
+              return (
+                <button
+                  key={chip.id}
+                  type="button"
+                  onClick={() => setTransportFilter(chip.id)}
+                  aria-pressed={active}
+                  className={`rounded-full px-3 py-1 text-xs font-medium transition tabular-nums ${
+                    active
+                      ? "bg-gray-900 text-white"
+                      : "bg-white text-gray-700 ring-1 ring-inset ring-gray-200 hover:bg-gray-50"
+                  }`}
+                >
+                  {chip.label}
+                </button>
+              );
+            })}
+
+            <span className="mx-1 hidden h-4 w-px bg-gray-200 sm:inline-block" />
+
+            {(
+              [
+                { id: "ALL", label: "Todas las fechas" },
+                { id: "S2", label: "30 nov–6 dic" },
+                { id: "S3", label: "7–13 dic" },
+                { id: "S4", label: "14–20 dic" },
+              ] as const
+            ).map((w) => {
+              const active = weekFilter === w.id;
+              return (
+                <button
+                  key={w.id}
+                  type="button"
+                  onClick={() => setWeekFilter(w.id)}
+                  aria-pressed={active}
+                  className={`rounded-full px-2.5 py-1 text-xs font-medium transition ${
+                    active
+                      ? "bg-gray-200 text-gray-900"
+                      : "bg-white text-gray-600 ring-1 ring-inset ring-gray-200 hover:bg-gray-50"
+                  }`}
+                >
+                  {w.label}
+                </button>
+              );
+            })}
+          </div>
+
+          <div className="relative w-full lg:w-72">
             <input
               type="search"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder="Buscar grupo, capitán, integrante..."
+              placeholder="Buscar por nombre, congregación o tour..."
               aria-label="Buscar grupo, capitán o integrante"
-              className="w-full rounded-lg border border-gray-200 bg-white px-3 py-1.5 text-sm text-gray-900 placeholder:text-gray-400 focus:border-gray-400 focus:outline-none"
+              className="w-full rounded-lg border border-gray-200 bg-white px-3 py-1.5 text-sm text-gray-900 placeholder:text-gray-400 focus:border-gray-400 focus:outline-none sm:text-xs"
             />
           </div>
-
-          <select
-            value={weekFilter}
-            onChange={(e) => setWeekFilter(e.target.value as WeekFilter)}
-            aria-label="Filtrar por semana"
-            className="rounded-lg border border-gray-200 bg-white px-2.5 py-1.5 text-xs font-medium text-gray-700 focus:border-gray-400 focus:outline-none"
-          >
-            <option value="ALL">Semanas S2–S4 (actual en adelante)</option>
-            <option value="S2">Semana 2 (30 nov–6 dic)</option>
-            <option value="S3">Semana 3 (7–13 dic)</option>
-            <option value="S4">Semana 4 (14–20 dic)</option>
-          </select>
-
-          <select
-            value={tourFilter}
-            onChange={(e) => setTourFilter(e.target.value as TourFilter)}
-            aria-label="Filtrar por tour"
-            className="rounded-lg border border-gray-200 bg-white px-2.5 py-1.5 text-xs font-medium text-gray-700 focus:border-gray-400 focus:outline-none"
-          >
-            <option value="ALL">Todos los tours</option>
-            <option value="BETEL">Con turno Betel</option>
-            <option value="TREBOL">Con turno El Trébol</option>
-            <option value="UNASSIGNED">Sin turno asignado</option>
-          </select>
-
-          <select
-            value={transportFilter}
-            onChange={(e) => setTransportFilter(e.target.value as TransportFilter)}
-            aria-label="Filtrar por transporte"
-            className="rounded-lg border border-gray-200 bg-white px-2.5 py-1.5 text-xs font-medium text-gray-700 focus:border-gray-400 focus:outline-none"
-          >
-            <option value="ALL">Todo transporte</option>
-            <option value="NEEDS">Requiere transporte</option>
-            <option value="PENDING_DRIVER">Pendiente de chofer</option>
-            <option value="ACCEPTED">Transporte aceptado</option>
-          </select>
         </div>
       </div>
 
@@ -675,16 +679,6 @@ export function AlaskaDashboard({
             />
           </div>
         )}
-
-        {view === "weeks" && (
-          <div role="tabpanel" id="panel-weeks" aria-labelledby="tab-weeks">
-            <WeekView
-              groups={sortedGroups}
-              assignments={assignments}
-              onSelectGroup={setSelectedGroup}
-            />
-          </div>
-        )}
       </main>
 
       <GroupDetailDialog
@@ -748,13 +742,15 @@ function StatPill({
 }: {
   label: string;
   value: number;
-  tone?: "neutral" | "emerald" | "sky";
+  tone?: "neutral" | "emerald" | "sky" | "amber";
 }) {
   const styles =
     tone === "emerald"
       ? "bg-emerald-50 text-emerald-800 ring-emerald-200/80"
       : tone === "sky"
       ? "bg-sky-50 text-sky-800 ring-sky-200/80"
+      : tone === "amber"
+      ? "bg-amber-50 text-amber-800 ring-amber-200/80"
       : "bg-white text-gray-800 ring-gray-200";
 
   return (
