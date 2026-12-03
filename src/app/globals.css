@@ -1,26 +1,167 @@
 @import "tailwindcss";
 
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  --background: #f8f9fb;
+  --surface: #ffffff;
+  --foreground: #111827;
+  --muted: #6b7280;
+  --border: #e5e7eb;
+  --accent: #111827;
 }
 
 @theme inline {
   --color-background: var(--background);
+  --color-surface: var(--surface);
   --color-foreground: var(--foreground);
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+/* Airtable-like grid scrolling & sticky headers */
+.table-wrapper {
+  overflow: auto;
+  max-inline-size: 100%;
+  max-block-size: calc(100vh - 230px);
+  min-block-size: 320px;
+  container-type: inline-size;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 10px;
 }
 
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+.airtable-grid {
+  border-collapse: separate;
+  border-spacing: 0;
+  min-inline-size: 1180px;
+  inline-size: 100%;
+  font-size: 13px;
+}
+
+.airtable-grid thead {
+  position: sticky;
+  inset-block-start: 0;
+  z-index: 3;
+}
+
+.airtable-grid thead th {
+  background: #f9fafb;
+  border-block-end: 1px solid var(--border);
+  border-inline-end: 1px solid #f1f3f5;
+  text-align: left;
+  font-weight: 500;
+  color: #4b5563;
+  white-space: nowrap;
+}
+
+.airtable-grid thead th:first-child {
+  position: sticky;
+  inset-inline-start: 0;
+  z-index: 4;
+  background: #f9fafb;
+  border-inline-end: 1px solid var(--border);
+}
+
+.airtable-grid thead th:not(:has(> button)) {
+  padding: 10px 12px;
+}
+
+.airtable-grid thead th > button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  inline-size: 100%;
+  min-block-size: 36px;
+  padding: 8px 12px;
+  font: inherit;
+  color: inherit;
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+  text-align: left;
+}
+
+.airtable-grid thead th > button:hover {
+  background: #f3f4f6;
+  color: #111827;
+}
+
+.airtable-grid thead th > button:focus-visible {
+  outline: 2px solid #2563eb;
+  outline-offset: -2px;
+}
+
+.airtable-grid tbody th {
+  position: sticky;
+  inset-inline-start: 0;
+  z-index: 1;
+  background: var(--surface);
+  border-inline-end: 1px solid var(--border);
+  border-block-end: 1px solid #f1f3f5;
+  font-weight: 500;
+  text-align: left;
+  padding: 10px 12px;
+  vertical-align: top;
+}
+
+.airtable-grid tbody td {
+  border-inline-end: 1px solid #f3f4f6;
+  border-block-end: 1px solid #f1f3f5;
+  padding: 10px 12px;
+  vertical-align: top;
+}
+
+.airtable-grid tbody tr:hover th,
+.airtable-grid tbody tr:hover td {
+  background: #f9fafb;
+}
+
+/* Sort icon driven by th[aria-sort] */
+.sort-indicator {
+  display: inline-flex;
+  opacity: 0.35;
+  transition: opacity 0.15s ease, transform 0.15s ease;
+}
+
+th[aria-sort="ascending"] .sort-indicator,
+th[aria-sort="descending"] .sort-indicator {
+  opacity: 1;
+  color: #111827;
+}
+
+th[aria-sort="descending"] .sort-indicator {
+  transform: rotate(180deg);
+}
+
+/* Accessible visually hidden status region */
+.sr-status {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* Tab indicator using border pseudo-element (WCAG 1.4.1) */
+[role="tab"] {
+  position: relative;
+}
+
+[role="tab"][aria-selected="true"] {
+  color: #111827;
+  font-weight: 600;
+}
+
+[role="tab"][aria-selected="true"]::after {
+  content: "";
+  position: absolute;
+  inset: auto 0 0;
+  border-block-end: 2px solid #111827;
+}
+
+/* Native modal dialog backdrop */
+dialog.record-dialog::backdrop {
+  background-color: rgb(15 23 42 / 0.35);
+  backdrop-filter: blur(2px);
 }
