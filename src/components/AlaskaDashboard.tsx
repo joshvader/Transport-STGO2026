@@ -46,7 +46,11 @@ export interface AlaskaDashboardProps {
   subtitle?: string;
   logoText?: string;
   storageKey?: string;
-  activePage?: "alaska-maipu" | "lomas-blancas" | "cerrillos";
+  activePage?:
+    | "alaska-maipu"
+    | "lomas-blancas"
+    | "cerrillos"
+    | "mirador-de-cerrillos";
 }
 
 export function AlaskaDashboard({
@@ -305,6 +309,16 @@ export function AlaskaDashboard({
                 }`}
               >
                 Cerrillos
+              </Link>
+              <Link
+                href="/mirador-de-cerrillos"
+                className={`rounded-md px-2.5 py-1 font-medium transition ${
+                  activePage === "mirador-de-cerrillos"
+                    ? "bg-white text-gray-900 shadow-xs ring-1 ring-gray-200/80"
+                    : "text-gray-600 hover:text-gray-900"
+                }`}
+              >
+                Mirador de Cerrillos
               </Link>
             </nav>
           </div>
