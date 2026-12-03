@@ -72,6 +72,7 @@ export function AlaskaDashboard({
   const [sortKey, setSortKey] = useState<SortKey | null>(null);
   const [sortDir, setSortDir] = useState<"ascending" | "descending">("ascending");
   const [statusMessage, setStatusMessage] = useState("");
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [selectedGroup, setSelectedGroup] = useState<AlaskaGroup | null>(null);
 
   useEffect(() => {
@@ -83,13 +84,27 @@ export function AlaskaDashboard({
           `/api/assignments?board=${encodeURIComponent(storageKey)}`,
           { cache: "no-store" }
         );
-        if (!res.ok) return;
+        if (!res.ok) {
+          const errData = await res.json().catch(() => ({}));
+          if (active) {
+            setErrorMessage(
+              errData?.error ||
+                "No se pudo conectar con la base de datos para cargar los choferes."
+            );
+          }
+          return;
+        }
         const data = await res.json();
         if (active && data?.assignments) {
           setAssignments(data.assignments);
+          setErrorMessage(null);
         }
       } catch {
-        // Ignore transient network errors
+        if (active) {
+          setErrorMessage(
+            "Error de conexión al cargar los choferes desde Neon."
+          );
+        }
       }
     }
 
@@ -115,6 +130,7 @@ export function AlaskaDashboard({
       },
     };
     setAssignments(next);
+    setErrorMessage(null);
     setStatusMessage(`Transporte aceptado para ${codigo} por ${driverName}`);
 
     try {
@@ -127,9 +143,19 @@ export function AlaskaDashboard({
           driverName,
         }),
       });
-      if (!res.ok) throw new Error("Failed to save");
-    } catch {
+      if (!res.ok) {
+        const errData = await res.json().catch(() => ({}));
+        throw new Error(
+          errData?.error || "No se pudo guardar el chofer en la base de datos"
+        );
+      }
+    } catch (err) {
       setAssignments(previous);
+      const msg =
+        err instanceof Error
+          ? err.message
+          : "No se pudo guardar el chofer en la base de datos";
+      setErrorMessage(msg);
       setStatusMessage(`Error al guardar chofer para ${codigo}`);
     }
   }
@@ -139,6 +165,7 @@ export function AlaskaDashboard({
     const next = { ...assignments };
     delete next[codigo];
     setAssignments(next);
+    setErrorMessage(null);
     setStatusMessage(`Asignación de chofer quitada para ${codigo}`);
 
     try {
@@ -147,9 +174,19 @@ export function AlaskaDashboard({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ groupCode: codigo }),
       });
-      if (!res.ok) throw new Error("Failed to delete");
-    } catch {
+      if (!res.ok) {
+        const errData = await res.json().catch(() => ({}));
+        throw new Error(
+          errData?.error || "No se pudo quitar la asignación en la base de datos"
+        );
+      }
+    } catch (err) {
       setAssignments(previous);
+      const msg =
+        err instanceof Error
+          ? err.message
+          : "No se pudo quitar la asignación en la base de datos";
+      setErrorMessage(msg);
       setStatusMessage(`Error al quitar chofer para ${codigo}`);
     }
   }
@@ -503,6 +540,22 @@ export function AlaskaDashboard({
         <div role="status" className="sr-status">
           {statusMessage}
         </div>
+
+        {errorMessage && (
+          <div
+            role="alert"
+            className="mb-4 flex items-center justify-between gap-3 rounded-lg border border-red-200 bg-red-50 px-4 py-2.5 text-xs text-red-800"
+          >
+            <span>{errorMessage}</span>
+            <button
+              type="button"
+              onClick={() => setErrorMessage(null)}
+              className="rounded px-2 py-0.5 font-medium text-red-900 hover:bg-red-100"
+            >
+              Cerrar
+            </button>
+          </div>
+        )}
 
         {view === "cards" && (
           <div role="tabpanel" id="panel-cards" aria-labelledby="tab-cards">
