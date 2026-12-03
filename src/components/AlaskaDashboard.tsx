@@ -47,7 +47,8 @@ export interface AlaskaDashboardProps {
   logoText?: string;
   storageKey?: string;
   activePage?:
-    | "alaska-maipu"
+    | "alaska"
+    | "maipu"
     | "lomas-blancas"
     | "cerrillos"
     | "mirador-de-cerrillos";
@@ -55,11 +56,11 @@ export interface AlaskaDashboardProps {
 
 export function AlaskaDashboard({
   initialGroups,
-  title = "SPC Región 1 · Alaska & Maipú",
-  subtitle = "Congregaciones asignadas: Alaska y Maipú · Contacto Región: Abner Epple",
-  logoText = "R1",
+  title = "SPC Región 1 · Alaska",
+  subtitle = "Congregación asignada: Alaska · Contacto Región: Abner Epple",
+  logoText = "AL",
   storageKey = DEFAULT_STORAGE_KEY,
-  activePage = "alaska-maipu",
+  activePage = "alaska",
 }: AlaskaDashboardProps) {
   const [view, setView] = useState<ViewMode>("cards");
   const [congregationFilter, setCongregationFilter] =
@@ -278,17 +279,27 @@ export function AlaskaDashboard({
             </h1>
             <nav
               aria-label="Cambiar tablero de congregación"
-              className="inline-flex items-center rounded-lg border border-gray-200 bg-gray-50 p-0.5 text-xs"
+              className="inline-flex flex-wrap items-center gap-0.5 rounded-lg border border-gray-200 bg-gray-50 p-0.5 text-xs"
             >
               <Link
                 href="/"
                 className={`rounded-md px-2.5 py-1 font-medium transition ${
-                  activePage === "alaska-maipu"
+                  activePage === "alaska"
                     ? "bg-white text-gray-900 shadow-xs ring-1 ring-gray-200/80"
                     : "text-gray-600 hover:text-gray-900"
                 }`}
               >
-                Alaska &amp; Maipú
+                Alaska
+              </Link>
+              <Link
+                href="/maipu"
+                className={`rounded-md px-2.5 py-1 font-medium transition ${
+                  activePage === "maipu"
+                    ? "bg-white text-gray-900 shadow-xs ring-1 ring-gray-200/80"
+                    : "text-gray-600 hover:text-gray-900"
+                }`}
+              >
+                Maipú
               </Link>
               <Link
                 href="/lomas-blancas"

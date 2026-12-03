@@ -1,22 +1,15 @@
 import { NextRequest, NextResponse } from "next/server";
 import { ensureAssignmentsTable, getSql } from "@/lib/db";
 
-export async function GET(req: NextRequest) {
+export async function GET() {
   try {
     await ensureAssignmentsTable();
     const sql = getSql();
-    const board = req.nextUrl.searchParams.get("board");
 
-    const rows = board
-      ? await sql`
-          SELECT group_code, driver_name, accepted_at
-          FROM transport_assignments
-          WHERE board_key = ${board}
-        `
-      : await sql`
-          SELECT group_code, driver_name, accepted_at
-          FROM transport_assignments
-        `;
+    const rows = await sql`
+      SELECT group_code, driver_name, accepted_at
+      FROM transport_assignments
+    `;
 
     const assignments: Record<
       string,
